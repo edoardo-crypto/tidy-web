@@ -2,33 +2,25 @@
 
 import { useState } from "react";
 
-// The same cleanup rules as the tidy CLI, ported to run in the browser.
-function tidyText(text) {
-  const lines = text.split("\n").map((line) => {
-    // Collapse runs of spaces or tabs into one, then trim the ends.
-    line = line.replace(/[ \t]+/g, " ").trim();
-    // Replace em dashes and en dashes with a comma.
-    line = line.replace(/\s*[—–]\s*/g, ", ");
-    // A lone lowercase "i" becomes "I".
-    line = line.replace(/\bi\b/g, "I");
-    // Capitalize the first letter of the line.
-    line = line.replace(/^\s*[a-z]/, (m) => m.toUpperCase());
-    // Capitalize the first letter after . ! ?
-    line = line.replace(/([.!?]\s+)([a-z])/g, (_, p, c) => p + c.toUpperCase());
-    return line;
-  });
-  // Squeeze 3+ blank lines down to a single blank line, then trim.
-  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-}
-
 export default function Home() {
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
   const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  function handleTidy() {
-    setOutput(tidyText(input));
+  // The browser no longer knows HOW to clean text. It just ASKS the backend to.
+  async function handleTidy() {
+    setLoading(true);
     setCopied(false);
+    // Send the messy text to our endpoint and wait for the clean version back.
+    const res = await fetch("/api/tidy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: input }),
+    });
+    const data = await res.json();
+    setOutput(data.cleaned);
+    setLoading(false);
   }
 
   async function handleCopy() {
@@ -58,9 +50,10 @@ export default function Home() {
 
         <button
           onClick={handleTidy}
-          className="self-start rounded-lg bg-zinc-900 dark:bg-zinc-100 px-5 py-2.5 font-medium text-white dark:text-zinc-900 hover:opacity-90 transition"
+          disabled={loading}
+          className="self-start rounded-lg bg-zinc-900 dark:bg-zinc-100 px-5 py-2.5 font-medium text-white dark:text-zinc-900 hover:opacity-90 transition disabled:opacity-50"
         >
-          Tidy it
+          {loading ? "Tidying..." : "Tidy it"}
         </button>
 
         {output && (
